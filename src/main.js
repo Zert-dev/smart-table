@@ -1,17 +1,13 @@
 import './fonts/ys-display/fonts.css'
 import './style.css'
-
 import {data as sourceData} from "./data/dataset_1.js";
-
 import {initData} from "./data.js";
 import {processFormData} from "./lib/utils.js";
-
 import {initTable} from "./components/table.js";
-
 import {initPagination} from "./components/pagination.js";
 import {initSorting} from "./components/sorting.js";
-// @todo: подключение
-
+import {initFiltering} from "./components/filtering.js";   // подключение
+import {initSearching} from "./components/searching.js";   // подключение
 
 // Исходные данные используемые в render()
 const {data, ...indexes} = initData(sourceData);
@@ -23,9 +19,8 @@ const {data, ...indexes} = initData(sourceData);
 function collectState() {
     const state = processFormData(new FormData(sampleTable.container));
     const rowsPerPage = parseInt(state.rowsPerPage);    // приведём количество страниц к числу
-    const page = parseInt(state.page ?? 1);                // номер страницы по умолчанию 1 и тоже число
-
-    return {                                            // расширьте существующий return вот так
+    const page = parseInt(state.page ?? 1);
+    return {
         ...state,
         rowsPerPage,
         page
@@ -37,15 +32,16 @@ function collectState() {
  * @param {HTMLButtonElement?} action
  */
 function render(action) {
-    let state = collectState(); // состояние полей из таблицы
-    let result = [...data]; // копируем для последующего изменения
-    // @todo: использование
-    result = applySorting(result, state, action); // сортировка — ДО пагинации
+    let state = collectState();   // состояние полей из таблицы
+    let result = [...data];       // копируем для последующего изменения
+
+    // использование
+    result = applySearching(result, state, action);  // поиск — ДО фильтрации
+    result = applyFiltering(result, state, action);  // фильтрация — ДО сортировки
+    result = applySorting(result, state, action);    // сортировка — ДО пагинации
     result = applyPagination(result, state, action);
 
-
-
-    sampleTable.render(result)
+    sampleTable.render(result);
 }
 
 const sampleTable = initTable({
@@ -55,12 +51,10 @@ const sampleTable = initTable({
     after: ['pagination']
 }, render);
 
-
-
-// @todo: инициализация
+// инициализация
 const applyPagination = initPagination(
     sampleTable.pagination.elements,             // передаём сюда элементы пагинации, найденные в шаблоне
-    (el, page, isCurrent) => {                    // и колбэк, чтобы заполнять кнопки страниц данными
+    (el, page, isCurrent) => {
         const input = el.querySelector('input');
         const label = el.querySelector('span');
         input.value = page;
@@ -68,16 +62,22 @@ const applyPagination = initPagination(
         label.textContent = page;
         return el;
     }
-); 
+);
 
-const applySorting = initSorting([        // массив кнопок, вызывающих сортировку
+const applySorting = initSorting([
     sampleTable.header.elements.sortByDate,
     sampleTable.header.elements.sortByTotal
 ]);
 
+const applyFiltering = initFiltering(
+    sampleTable.filter.elements,
+    {
+        searchBySeller: indexes.sellers          // для searchBySeller — массив продавцов
+    }
+);
 
+const applySearching = initSearching('search');  // имя поля поиска
 
 const appRoot = document.querySelector('#app');
 appRoot.appendChild(sampleTable.container);
-
 render();
